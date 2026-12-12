@@ -22,7 +22,7 @@ Province identifiers use the dataset's DOPA `code` property and names use `name_
 
 ## Hosting
 
-The project is deployed automatically to GitHub Pages whenever changes are pushed to `main`. The deployment workflow enables/configures Pages and publishes the repository root. After the first successful Actions deployment, the game is available at:
+The project is deployed automatically to GitHub Pages whenever changes are pushed to `main`. Before the first deployment, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. The workflow then publishes the repository root. After a successful Actions deployment, the game is available at:
 
 `https://tarveritasoficial.github.io/ThaiInfoQuiz/`
 
