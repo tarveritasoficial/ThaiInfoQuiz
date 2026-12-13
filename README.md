@@ -4,11 +4,11 @@ An interactive geography quiz for identifying all 77 provinces of Thailand, incl
 
 ## Run locally
 
-Open `index.html` in a modern browser, or serve this directory with any static web server. The map boundary file is loaded from a pinned GeoThai release CDN, so an internet connection is required to load the map.
+Open `index.html` in a modern browser, or serve this directory with any static web server. The optimized map boundary file is bundled in `data/thailand-provinces.geojson`, so the game no longer needs to contact a third-party CDN to load the map. The browser can cache this local asset between visits.
 
 ## Geographic data and attribution
 
-Province polygons are loaded from [GeoThai/boundaries](https://github.com/GeoThai/boundaries), specifically `provinces.geojson` (77 province features, including Bangkok). The dataset is derived from OCHA COD-AB / Royal Thai Survey Department source lines and is published under **CC BY 3.0 IGO**. The app pins release `v2026.12.7` so map geometry does not silently change. Attribution: **GeoThai, from OCHA COD-AB and the Royal Thai Survey Department**.
+Province polygons are based on [GeoThai/boundaries](https://github.com/GeoThai/boundaries), specifically the `provinces.geojson` dataset at release `v2026.12.7` (77 province features, including Bangkok). The bundled copy is simplified for faster mobile loading and rendering while preserving all province features and identifiers. The source dataset is derived from OCHA COD-AB / Royal Thai Survey Department source lines and is published under **CC BY 3.0 IGO**. Attribution: **GeoThai, from OCHA COD-AB and the Royal Thai Survey Department**.
 
 Province identifiers use the dataset's DOPA `code` property and names use `name_en`; the app validates that 77 unique province features load before enabling gameplay.
 
