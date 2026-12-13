@@ -4,7 +4,13 @@ An interactive geography quiz for identifying all 77 provinces of Thailand, incl
 
 ## Run locally
 
-Open `index.html` in a modern browser, or serve this directory with any static web server. The optimized map boundary file is bundled in `data/thailand-provinces.geojson`, so the game no longer needs to contact a third-party CDN to load the map. The browser can cache this local asset between visits.
+Open `index.html` in a modern browser, or serve this directory with any static web server. Browsers block `fetch` on `file://` pages, so serve the folder (for example `python3 -m http.server`).
+
+The game downloads `data/map.json`, a compact build of `data/thailand-provinces.geojson` (every boundary point kept, about 75 KB compressed instead of 210 KB). After editing the GeoJSON run `node tools/build-map.js`.
+
+## Tests
+
+`node tests/e2e.js` runs browser tests on an emulated Android phone (needs [Playwright](https://playwright.dev) with Chromium).
 
 ## Geographic data and attribution
 

@@ -32,6 +32,34 @@ test('Start tapped while the map is still loading begins the quiz once ready',as
   await page.waitForSelector('#question',{state:'visible'});
 });
 
+test('map.json is in sync with the GeoJSON source',async()=>{
+  const fs=require('fs'),path=require('path');
+  assert.equal(fs.readFileSync(path.join(__dirname,'../data/map.json'),'utf8'),require('../tools/build-map.js'),'run: node tools/build-map.js');
+});
+
+test('a real tap on each of the 77 provinces selects that province',async page=>{
+  await page.click('#start-btn:not([disabled])');await page.waitForSelector('.province');
+  // Zoom in on each province and tap a point inside it, through real hit-testing.
+  const wrong=await page.evaluate(()=>{
+    const svg=document.querySelector('#thailand-map'),original=svg.getAttribute('viewBox'),bad=[];
+    const paths=[...document.querySelectorAll('.province')];
+    for(const p of paths){
+      const b=p.getBBox(),s=1/20,side=Math.max(b.width,b.height)*s*1.2;
+      svg.setAttribute('viewBox',[(b.x+b.width/2)*s-side/2,(b.y+b.height/2)*s-side/2,side,side].join(' '));
+      let hit=false;
+      for(let i=1;i<40&&!hit;i++)for(let j=1;j<40&&!hit;j++){
+        const local=new DOMPoint(b.x+b.width*i/40,b.y+b.height*j/40);
+        if(!p.isPointInFill(local))continue;
+        const q=local.matrixTransform(p.getScreenCTM());
+        hit=document.elementFromPoint(q.x,q.y)===p;
+      }
+      if(!hit)bad.push(p.dataset.name);
+    }
+    svg.setAttribute('viewBox',original);return {count:paths.length,bad};
+  });
+  assert.deepEqual(wrong,{count:77,bad:[]});
+});
+
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
   for(const t of tests){
