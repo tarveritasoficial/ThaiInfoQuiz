@@ -101,6 +101,28 @@ test('a slightly wobbly tap still counts',async page=>{
   await gesture(page,[p],[[p[0]+5,p[1]+4]]);await page.waitForFunction(()=>+document.querySelector('#correct').textContent+ +document.querySelector('#incorrect').textContent===1);
 });
 
+const provinceCentre=(page,code)=>page.$eval('.province[data-code="'+code+'"]',el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];});
+const targetCode=page=>page.evaluate(()=>{const n=document.querySelector('#question').textContent.slice(5);return document.querySelector('.province[data-name="'+n+'"]').dataset.code;});
+
+test('tapping among tiny provinces zooms in first, then selects',async page=>{
+  await startAndWait(page);let p=await provinceCentre(page,'75');// Samut Songkhram, about 7 px wide
+  await page.touchscreen.tap(...p);const [,,w]=await viewBox(page);assert(w<400,'did not zoom');assert.equal(await answered(page),0);
+  p=await provinceCentre(page,'75');await page.touchscreen.tap(...p);assert.equal(await answered(page),1);
+});
+
+test('a wrong answer outlines the right province and then moves on',async page=>{
+  await startAndWait(page);const code=await targetCode(page),other=code==='30'?'50':'30';
+  await page.dispatchEvent('.province[data-code="'+other+'"]','click');
+  assert.equal(await page.getAttribute('.province.target','data-code'),code);assert.equal(await page.textContent('#incorrect'),'1');
+  await page.waitForSelector('.province.target',{state:'detached'});assert.equal(await page.locator('.province.wrong').count(),0);
+});
+
+test('tapping an already found province costs nothing',async page=>{
+  await startAndWait(page);const code=await targetCode(page);
+  await page.dispatchEvent('.province[data-code="'+code+'"]','click');await page.waitForTimeout(1300);
+  await page.dispatchEvent('.province[data-code="'+code+'"]','click');assert.equal(await answered(page),1);
+});
+
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
   for(const t of tests){
