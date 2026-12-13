@@ -4,7 +4,7 @@ const tests=[];const test=(name,fn)=>tests.push({name,fn});
 test('start, review map, back to menu, start again',async page=>{
   await page.click('#start-btn:not([disabled])');
   await page.evaluate(()=>document.querySelector('#review-map-btn').click());
-  await page.click('#exit-btn');await page.click('#exit-btn');await page.click('#start-btn');
+  await page.click('#exit-btn');await page.click('#menu-btn');await page.click('#start-btn');
   assert(await page.isVisible('#game-screen'));
 });
 
@@ -114,7 +114,8 @@ test('a wrong answer outlines the right province and then moves on',async page=>
   await startAndWait(page);const code=await targetCode(page),other=code==='30'?'50':'30';
   await page.dispatchEvent('.province[data-code="'+other+'"]','click');
   assert.equal(await page.getAttribute('.province.target','data-code'),code);assert.equal(await page.textContent('#incorrect'),'1');
-  await page.waitForSelector('.province.target',{state:'detached'});assert.equal(await page.locator('.province.wrong').count(),0);
+  const overlap=await page.evaluate(()=>{const a=document.querySelector('.province.target').getBoundingClientRect(),b=document.querySelector('#feedback').getBoundingClientRect();return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;});
+  assert(!overlap,'message covers the answer');await page.waitForSelector('.province.target',{state:'detached'});assert.equal(await page.locator('.province.wrong').count(),0);
 });
 
 test('tapping an already found province costs nothing',async page=>{
@@ -122,6 +123,37 @@ test('tapping an already found province costs nothing',async page=>{
   await page.dispatchEvent('.province[data-code="'+code+'"]','click');await page.waitForTimeout(1300);
   await page.dispatchEvent('.province[data-code="'+code+'"]','click');assert.equal(await answered(page),1);
 });
+
+const finishRound=async(page,wrongFirst=0)=>{await page.clock.install();await page.reload();await startAndWait(page);
+  for(let i=0;i<77;i++){const code=await targetCode(page);assert.equal(await page.textContent('#progress'),(i+1)+'/77');
+    await page.dispatchEvent('.province[data-code="'+(i<wrongFirst?(code==='30'?'50':'30'):code)+'"]','click');await page.clock.runFor(2500);}};
+
+test('a full round with mistakes ends on the results screen, then review and main menu work',async page=>{
+  await finishRound(page,5);assert(await page.isVisible('#result'));assert.equal(await page.textContent('#final-score'),'72 / 77');
+  assert(await page.isHidden('#restart-btn'));
+  await page.click('#review-map-btn');assert.equal(await page.locator('.province.correct').count(),72);assert.equal(await page.locator('.province.missed').count(),5);
+  await page.click('#exit-btn');await page.click('#menu-btn');assert(await page.isVisible('#start-screen'));
+  await page.click('#start-btn');assert.equal(await page.textContent('#score'),'0');assert.equal(await page.locator('.province.correct,.province.missed').count(),0);
+});
+
+test('a perfect round can be played again without reloading',async page=>{
+  await finishRound(page);assert.equal(await page.textContent('#result-title'),'Perfect score!');
+  await page.click('#play-again');assert.equal(await page.textContent('#progress'),'1/77');assert(await page.isVisible('#map-wrap'));
+});
+
+test('leaving a round in progress asks first',async page=>{
+  await startAndWait(page);await page.dispatchEvent('.province[data-code="'+await targetCode(page)+'"]','click');
+  page.once('dialog',d=>d.dismiss());await page.click('#exit-btn');assert(await page.isVisible('#game-screen'));
+  page.once('dialog',d=>d.accept());await page.click('#exit-btn');assert(await page.isVisible('#start-screen'));
+});
+
+for(const [width,height] of [[320,640],[360,640],[412,839],[1280,720]])
+  test('fits a '+width+'x'+height+' screen without scrolling',async page=>{
+    await page.setViewportSize({width,height});await startAndWait(page);
+    const m=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,map:document.querySelector('#map-panel').getBoundingClientRect().height,footer:document.querySelector('.game-footer').getBoundingClientRect().bottom}));
+    assert(m.w<=width,'horizontal scroll '+m.w);assert(m.h<=height+1,'vertical scroll '+m.h);assert(m.footer<=height+1);assert(m.map>=250,'map too small '+m.map);
+    assert(await page.isVisible('#progress'));
+  });
 
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
