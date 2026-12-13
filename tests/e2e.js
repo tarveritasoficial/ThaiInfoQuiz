@@ -60,6 +60,11 @@ test('a real tap on each of the 77 provinces selects that province',async page=>
   assert.deepEqual(wrong,{count:77,bad:[]});
 });
 
+test('hovering the map does not reveal province names',async page=>{
+  await page.click('#start-btn:not([disabled])');await page.waitForSelector('.province');
+  assert.equal(await page.locator('#map-wrap title').count(),0);
+});
+
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
   for(const t of tests){

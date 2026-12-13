@@ -80,7 +80,7 @@
   const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function renderMap(data){
     state.baseView={x:0,y:0,w:data.width,h:data.height};state.view={...state.baseView};
-    const paths=data.provinces.map(p=>'<path class="province" data-code="'+esc(p.code)+'" data-name="'+esc(p.name)+'" tabindex="0" role="button" aria-label="'+esc(p.name)+'" d="'+esc(p.d)+'"><title>'+esc(p.name)+'</title></path>').join('');
+    const paths=data.provinces.map(p=>'<path class="province" data-code="'+esc(p.code)+'" data-name="'+esc(p.name)+'" tabindex="0" role="button" aria-label="'+esc(p.name)+'" d="'+esc(p.d)+'"/>').join('');
     $('map-wrap').innerHTML='<svg id="thailand-map" viewBox="0 0 '+data.width+' '+data.height+'" role="group" aria-label="Interactive map of all 77 provinces of Thailand"><g id="map-layer" transform="scale('+1/data.scale+')">'+paths+'</g></svg>';
     applyView();
   }
