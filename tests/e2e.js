@@ -78,7 +78,9 @@ const startAndWait=async page=>{await page.click('#start-btn:not([disabled])');a
 const gesture=async(page,from,to)=>{const cdp=await page.context().newCDPSession(page),send=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
   await send('touchStart',from);for(let i=1;i<=8;i++)await send('touchMove',from.map(([x,y],k)=>[x+(to[k][0]-x)*i/8,y+(to[k][1]-y)*i/8]));await send('touchEnd',[]);};
 const centre=async page=>{const r=await page.locator('#map-wrap').boundingBox();return [r.x+r.width/2,r.y+r.height/2];};
-const answered=page=>page.evaluate(()=>+document.querySelector('#correct').textContent+ +document.querySelector('#incorrect').textContent);
+const answered=page=>page.locator('.province.correct,.province.wrong,.province.missed').count();
+const click=(page,code)=>page.dispatchEvent('.province[data-code="'+code+'"]','click');
+const wrongCodes=code=>['30','50','84','57'].filter(c=>c!==code).slice(0,3);
 
 test('pinch zooms around the fingers and does not answer',async page=>{
   await startAndWait(page);const [x,y]=await centre(page);
@@ -98,7 +100,7 @@ test('dragging pans without answering and the map cannot be lost off screen',asy
 test('a slightly wobbly tap still counts',async page=>{
   await startAndWait(page);
   const p=await page.$eval('.province[data-code="30"]',el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];});
-  await gesture(page,[p],[[p[0]+5,p[1]+4]]);await page.waitForFunction(()=>+document.querySelector('#correct').textContent+ +document.querySelector('#incorrect').textContent===1);
+  await gesture(page,[p],[[p[0]+5,p[1]+4]]);await page.waitForSelector('.province.correct,.province.wrong');
 });
 
 const provinceCentre=(page,code)=>page.$eval('.province[data-code="'+code+'"]',el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];});
@@ -110,12 +112,25 @@ test('tapping among tiny provinces zooms in first, then selects',async page=>{
   p=await provinceCentre(page,'75');await page.touchscreen.tap(...p);assert.equal(await answered(page),1);
 });
 
-test('a wrong answer outlines the right province and then moves on',async page=>{
-  await startAndWait(page);const code=await targetCode(page),other=code==='30'?'50':'30';
-  await page.dispatchEvent('.province[data-code="'+other+'"]','click');
-  assert.equal(await page.getAttribute('.province.target','data-code'),code);assert.equal(await page.textContent('#incorrect'),'1');
-  const overlap=await page.evaluate(()=>{const a=document.querySelector('.province.target').getBoundingClientRect(),b=document.querySelector('#feedback').getBoundingClientRect();return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;});
-  assert(!overlap,'message covers the answer');await page.waitForSelector('.province.target',{state:'detached'});assert.equal(await page.locator('.province.wrong').count(),0);
+test('three wrong tries reveal the province in red and it stays red',async page=>{
+  await startAndWait(page);const code=await targetCode(page),[a,b,c]=wrongCodes(code),text=id=>page.textContent(id);
+  await click(page,a);assert((await text('#round-label')).includes('2 tries left'));
+  await click(page,a);assert((await text('#round-label')).includes('2 tries left'),'a repeat tap cost a try');
+  await click(page,b);assert((await text('#round-label')).includes('1 try left'));
+  assert.equal(await text('#incorrect'),'0');assert.equal(await page.locator('.province.missed').count(),0);
+  await click(page,c);assert.equal(await text('#incorrect'),'1');assert.equal(await page.getAttribute('.province.missed','data-code'),code);
+  const overlap=await page.evaluate(()=>{const p=document.querySelector('.province.missed').getBoundingClientRect(),m=document.querySelector('#feedback').getBoundingClientRect();return p.left<m.right&&p.right>m.left&&p.top<m.bottom&&p.bottom>m.top;});
+  assert(!overlap,'message covers the answer');
+  await page.waitForSelector('.province.target',{state:'detached'});
+  assert.equal(await page.locator('.province.wrong').count(),0);assert.equal(await page.getAttribute('.province.missed','data-code'),code);
+  assert((await text('#round-label')).includes('3 tries left'));
+  await click(page,code);assert((await text('#round-label')).includes('3 tries left'),'tapping a revealed province cost a try');
+});
+
+test('finding the province on the third try scores a point',async page=>{
+  await startAndWait(page);const code=await targetCode(page),[a,b]=wrongCodes(code);
+  for(const c of [a,b,code])await click(page,c);
+  assert.equal(await page.textContent('#score'),'1');assert.equal(await page.textContent('#incorrect'),'0');
 });
 
 test('tapping an already found province costs nothing',async page=>{
@@ -126,7 +141,9 @@ test('tapping an already found province costs nothing',async page=>{
 
 const finishRound=async(page,wrongFirst=0)=>{await page.clock.install();await page.reload();await startAndWait(page);
   for(let i=0;i<77;i++){const code=await targetCode(page);assert.equal(await page.textContent('#progress'),(i+1)+'/77');
-    await page.dispatchEvent('.province[data-code="'+(i<wrongFirst?(code==='30'?'50':'30'):code)+'"]','click');await page.clock.runFor(2500);}};
+    if(i<wrongFirst){const wrong=await page.$$eval('.province:not(.missed):not(.correct)',(els,code)=>els.map(e=>e.dataset.code).filter(c=>c!==code).slice(0,3),code);for(const c of wrong)await click(page,c);}
+    else await click(page,code);
+    await page.clock.runFor(2500);}};
 
 test('a full round with mistakes ends on the results screen, then review and main menu work',async page=>{
   await finishRound(page,5);assert(await page.isVisible('#result'));assert.equal(await page.textContent('#final-score'),'72 / 77');

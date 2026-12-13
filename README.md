@@ -23,7 +23,7 @@ Province identifiers use the dataset's DOPA `code` property and names use `name_
 - **Easy:** province name plus a regional clue.
 - **Normal:** province name only.
 - **Challenge:** identify all 77 provinces in a shuffled, no-repeat run.
-- Correct answers award one point. Incorrect answers are recorded without subtracting points.
+- Each province allows three tries. Finding it on any try scores one point; after the third miss it is revealed and stays red.
 - Map supports touch selection, pinch and button zoom, and drag-to-pan. Tapping a cluster of tiny provinces zooms in first.
 - After a wrong answer the correct province is outlined.
 - The results screen offers a map review, Play again and Main menu.
