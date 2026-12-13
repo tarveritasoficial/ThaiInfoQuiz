@@ -72,6 +72,35 @@ test('regions follow the six-region system',async()=>{
   assert.deepEqual(count,{Central:22,Eastern:7,Northeastern:20,Northern:9,Western:5,Southern:14});
 });
 
+const viewBox=page=>page.$eval('#thailand-map',s=>s.getAttribute('viewBox').split(' ').map(Number));
+const startAndWait=async page=>{await page.click('#start-btn:not([disabled])');await page.waitForSelector('.province');await page.locator('#map-wrap').scrollIntoViewIfNeeded();};
+// Real multi-touch through the DevTools protocol.
+const gesture=async(page,from,to)=>{const cdp=await page.context().newCDPSession(page),send=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
+  await send('touchStart',from);for(let i=1;i<=8;i++)await send('touchMove',from.map(([x,y],k)=>[x+(to[k][0]-x)*i/8,y+(to[k][1]-y)*i/8]));await send('touchEnd',[]);};
+const centre=async page=>{const r=await page.locator('#map-wrap').boundingBox();return [r.x+r.width/2,r.y+r.height/2];};
+const answered=page=>page.evaluate(()=>+document.querySelector('#correct').textContent+ +document.querySelector('#incorrect').textContent);
+
+test('pinch zooms around the fingers and does not answer',async page=>{
+  await startAndWait(page);const [x,y]=await centre(page);
+  const under=()=>page.evaluate(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(document.querySelector('#thailand-map').getScreenCTM().inverse());return [p.x,p.y];},[x+40,y+60]);
+  const before=await under();await gesture(page,[[x+20,y+60],[x+60,y+60]],[[x-20,y+60],[x+100,y+60]]);
+  const [, ,w]=await viewBox(page),after=await under();
+  assert(w<400,'did not zoom: '+w);assert(Math.hypot(before[0]-after[0],before[1]-after[1])<6,'anchor drifted '+before+' / '+after);
+  assert.equal(await answered(page),0);
+});
+
+test('dragging pans without answering and the map cannot be lost off screen',async page=>{
+  await startAndWait(page);const [x,y]=await centre(page);
+  for(let i=0;i<6;i++)await gesture(page,[[x-150,y]],[[x+150,y]]);
+  const [vx,,w]=await viewBox(page);assert(vx+w/2>=0&&vx+w/2<=900);assert.equal(await answered(page),0);
+});
+
+test('a slightly wobbly tap still counts',async page=>{
+  await startAndWait(page);
+  const p=await page.$eval('.province[data-code="30"]',el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];});
+  await gesture(page,[p],[[p[0]+5,p[1]+4]]);await page.waitForFunction(()=>+document.querySelector('#correct').textContent+ +document.querySelector('#incorrect').textContent===1);
+});
+
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
   for(const t of tests){
