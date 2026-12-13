@@ -24,6 +24,14 @@ test('failed map download shows a retry button on the start screen',async(page,{
   assert(await page.isVisible('#game-screen'));
 });
 
+test('Start tapped while the map is still loading begins the quiz once ready',async(page,{url})=>{
+  let release;const gate=new Promise(r=>release=r);
+  await page.route(/\/data\//,async r=>{await gate;await r.continue();});
+  await page.goto(url,{waitUntil:'domcontentloaded'});await page.click('#start-btn');
+  assert.equal(await page.textContent('#start-btn'),'Loading map…');release();
+  await page.waitForSelector('#question',{state:'visible'});
+});
+
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
   for(const t of tests){
