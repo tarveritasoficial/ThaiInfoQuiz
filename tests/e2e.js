@@ -65,6 +65,13 @@ test('hovering the map does not reveal province names',async page=>{
   assert.equal(await page.locator('#map-wrap title').count(),0);
 });
 
+test('regions follow the six-region system',async()=>{
+  const html=require('fs').readFileSync(require('path').join(__dirname,'../index.html'),'utf8');
+  const regions=eval('({'+html.match(/const regions = \{([\s\S]*?)\};/)[1]+'})'),count={};
+  for(const r of Object.values(regions))count[r]=(count[r]||0)+1;
+  assert.deepEqual(count,{Central:22,Eastern:7,Northeastern:20,Northern:9,Western:5,Southern:14});
+});
+
 (async()=>{
   const server=await serve(),browser=await chromium.launch();let failed=0;
   for(const t of tests){
